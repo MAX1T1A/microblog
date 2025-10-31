@@ -1,0 +1,51 @@
+name: microblog
+
+services:
+  microblog_database:
+    image: postgres:17-alpine
+    container_name: microblog_database
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mypassword
+      POSTGRES_DB: microblog_database
+    ports:
+      - "5432:5432"
+    volumes:
+      - microblog_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    
+  microblog_service:
+    container_name: microblog_service
+    restart: unless-stopped
+    depends_on:
+      - microblog_database
+    ports:
+      - "8000:8000"
+    build:
+      context: ../
+      dockerfile: air.Dockerfile
+    environment:
+      - POSTGRES_DB_LOGIN=postgres
+      - POSTGRES_DB_PASSWORD=mypassword
+      - POSTGRES_DB_HOST=microblog_database
+      - POSTGRES_DB_PORT=5432
+      - POSTGRES_DB_NAME=microblog_database
+      - POSTGRES_MAX_CONNECTIONS
+      - CONNECTION_IDLE_TIME_SEC
+      - POSTGRESQL_URL=postgres://postgres:mypassword@microblog_database:5432/microblog_database?sslmode=disable
+      - HTTP_HOST=0.0.0.0
+      - HTTP_PORT=8000
+      - JWT_SECRET=my_super_secret_key
+      - GIN_MODE=release
+    volumes:
+      - ../pkg:/code/pkg
+      - ../cmd:/code/cmd
+      - ../internal:/code/internal
+
+volumes:
+  microblog_pgdata:
